@@ -13,11 +13,12 @@ small{display:block;margin-top:18px;opacity:.75}
 <h1>Obrigado pela compra!</h1>
 <p>Toque no botão para baixar seu e-book. Se o pagamento foi por Pix e ainda não foi confirmado, o link também chega no seu e-mail assim que aprovar.</p>
 <a class="btn" id="dl" href="#">Baixar meu e-book</a>
-<small>Gracias por tu compra. Si elegiste la versión en español, el botón descarga tu archivo.</small>
+<small>Gracias por tu compra. Si elegiste la versión en español, el botón abre o descarga tu archivo.</small>
+<small>Thank you for your purchase! If you bought the English version, the button opens your book.</small>
 </main>
 <script>
-var q=new URLSearchParams(location.search),id=q.get("payment_id")||q.get("collection_id");
+var q=new URLSearchParams(location.search),id=q.get("payment_id")||q.get("collection_id"),t=q.get("t"),e=q.get("e");
 var b=document.getElementById("dl");
-if(id){b.href="/api/ebook?acao=download&payment_id="+encodeURIComponent(id)}
+if(id){b.href="/api/ebook?acao=download&payment_id="+encodeURIComponent(id)+(t&&e?"&t="+encodeURIComponent(t)+"&e="+encodeURIComponent(e):"")}
 else{b.style.display="none"}
 </script></body></html>
