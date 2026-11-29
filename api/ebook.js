@@ -11,6 +11,7 @@ const produtos = {
   'livro-pt': { titulo: 'E-book animado Guarda o Teu Coração (Português)', preco: 19.9 },
   'livro-es': { titulo: 'E-book animado Guarda tu Corazón (Español)', preco: 19.9 },
   'livro-en': { titulo: 'Animated e-book Guard Your Heart (English)', preco: 19.9 },
+  kesef: { titulo: 'E-book Dinheiro com Propósito (Método KÉSEF)', preco: 19.9 },
 };
 
 const SITE = 'https://www.podiorank.com.br';
@@ -19,7 +20,7 @@ const pagamento = (id) =>
     headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` },
   }).then((r) => r.json());
 const idioma = (ref) => (ref.endsWith('-es') ? 'es' : ref.endsWith('-en') ? 'en' : 'pt');
-const ehNosso = (ref) => ref.startsWith('ebook-') || ref.startsWith('livro-') || ref.startsWith('plano-');
+const ehNosso = (ref) => ref.startsWith('ebook-') || ref.startsWith('livro-') || ref.startsWith('plano-') || ref.startsWith('kesef-');
 
 // Link de download assinado (HMAC) com validade. Chave: DOWNLOAD_SECRET (ou, se faltar, o próprio MP_ACCESS_TOKEN).
 const CHAVE = () => process.env.DOWNLOAD_SECRET || process.env.MP_ACCESS_TOKEN || '';
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
     try {
       const id = produtos[req.body?.id] ? req.body.id : 'pt';
       const p = produtos[id];
-      const ref = id.startsWith('livro-') ? id : id === 'plano' ? 'plano-pt' : `ebook-${id}`;
+      const ref = id.startsWith('livro-') ? id : id === 'plano' ? 'plano-pt' : id === 'kesef' ? 'kesef-pt' : `ebook-${id}`;
       const r = await fetch('https://api.mercadopago.com/checkout/preferences', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
           back_urls: { success: `${SITE}/obrigado.html`, pending: `${SITE}/obrigado.html`, failure: `${SITE}/` },
           auto_return: 'approved',
           notification_url: `${SITE}/api/ebook?acao=webhook`,
-          statement_descriptor: id === 'plano' ? 'EBOOK PLANO SALVACAO' : id.startsWith('livro-') ? 'EBOOK GUARDA CORACAO' : 'EBOOK DEUS CONOSCO',
+          statement_descriptor: id === 'kesef' ? 'EBOOK DINHEIRO PROP' : id === 'plano' ? 'EBOOK PLANO SALVACAO' : id.startsWith('livro-') ? 'EBOOK GUARDA CORACAO' : 'EBOOK DEUS CONOSCO',
         }),
       });
       const d = await r.json();
@@ -84,6 +85,12 @@ export default async function handler(req, res) {
       if (!linkValido && !recente)
         return res.status(403).send('Link expirado. Fale com a gente pelo WhatsApp ou e-mail da página de reembolso que reenviamos.');
       const lang = idioma(ref);
+      if (ref.startsWith('kesef-')) {
+        const arq = path.join(process.cwd(), 'api', '_kesef.pdf');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename="Dinheiro-com-Proposito.pdf"');
+        return res.status(200).send(fs.readFileSync(arq));
+      }
       if (ref.startsWith('livro-')) {
         const arq = path.join(process.cwd(), 'api', `_livro-coracao-${lang}.html`);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -126,7 +133,7 @@ export default async function handler(req, res) {
               method: 'POST',
               headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                from: 'Deus Está Conosco <contato@podiorank.com.br>',
+                from: (ref.startsWith('kesef-') ? 'Dinheiro com Propósito' : 'Deus Está Conosco') + ' <contato@podiorank.com.br>',
                 to: [email],
                 subject: assunto,
                 html: `<p>${texto}</p><p><a href="${link}">${botao}</a></p>`,
